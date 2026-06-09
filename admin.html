@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"><title>Admin Dashboard</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: #f3f4f6; padding: 3rem; }
+        .container { background: white; max-width: 900px; margin: 0 auto; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        .header { display: flex; justify-content: space-between; margin-bottom: 2rem; }
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        th, td { padding: 0.75rem; border-bottom: 1px solid #e5e7eb; text-align: left; }
+        th { background-color: #f9fafb; }
+        select { padding: 0.4rem; border-radius: 4px; border: 1px solid #ccc; }
+        .btn { padding: 0.4rem 1rem; background: #10b981; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; }
+        .btn-out { background: #ef4444; }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>Admin Management Console</h2>
+            <button class="btn btn-out" id="logout">Sign Out</button>
+        </div>
+        <h3>Pending Access Requests</h3>
+        <table>
+            <thead>
+                <tr><th>Trainee Email</th><th>Assign Assessor</th><th>Action</th></tr>
+            </thead>
+            <tbody id="pendingTable"></tbody>
+        </table>
+    </div>
+
+    <script>
+        supabase = window.supabase.createClient("https://xthamkgwieujfbogbhgb.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh0aGFta2d3aWV1amZib2diaGdiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA4MzUyNzUsImV4cCI6MjA5NjQxMTI3NX0.Owrobs9sWsWp3h3xsx4EdwquVxEbmD4Lo5X51mSHn_o");
+        let assessors = [];
+
+        async function init() {
+            // Load Assessors
+            const { data: assData } = await supabase.from('profiles').select('id, email').eq('role', 'assessor');
+            assessors = assData || [];
+            
+            loadRequests();
+        }
+
+        async function loadRequests() {
+            const tbody = document.getElementById('pendingTable');
+            tbody.innerHTML = "";
+
+            const { data: trainees } = await supabase.from('profiles').select('id, email').eq('role', 'trainee').eq('is_approved', false);
+
+            if(!trainees || trainees.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="3">No pending access requests.</td></tr>`;
+                return;
+            }
+
+            trainees.forEach(t => {
+                const tr = document.createElement('tr');
+                let options = assessors.map(a => `<option value="${a.id}">${a.email}</option>`).join('');
+                tr.innerHTML = `
+                    <td>${t.email}</td>
+                    <td><select id="sel-${t.id}"><option value="">-- Select --</option>${options}</select></td>
+                    <td><button class="btn" onclick="approve('${t.id}')">Approve & Link</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        window.approve = async function(traineeId) {
+            const assId = document.getElementById(`sel-${traineeId}`).value;
+            if(!assId) return alert("Please map an Assessor first.");
+
+            const adminUser = (await supabase.auth.getUser()).data.user;
+
+            await supabase.from('profiles').update({ is_approved: true }).eq('id', traineeId);
+            await supabase.from('assignments').insert([{ admin_id: adminUser.id, assessor_id: assId, trainee_id: traineeId }]);
+
+            alert("Authorized successfully!");
+            loadRequests();
+        }
+
+        document.getElementById('logout').addEventListener('click', async () => {
+            await supabase.auth.signOut(); window.location.href = 'index.html';
+        });
+
+        init();
+
+
+
+        // 1. Fetch and Display Pending Trainees
+async function loadPendingTrainees() {
+    const listContainer = document.getElementById('pending-trainees-list');
+    listContainer.innerHTML = '<tr><td colspan="2">Loading requests...</td></tr>';
+
+    // Query profiles where role is trainee and is_approved is false
+    const { data: trainees, error } = await supabase
+        .from('profiles')
+        .select('id, email')
+        .eq('role', 'trainee')
+        .eq('is_approved', false);
+
+    if (error) {
+        console.error('Error fetching trainees:', error);
+        listContainer.innerHTML = '<tr><td colspan="2" style="color: red;">Error loading data.</td></tr>';
+        return;
+    }
+
+    // Clear container
+    listContainer.innerHTML = '';
+
+    if (trainees.length === 0) {
+        listContainer.innerHTML = '<tr><td colspan="2">No pending access requests.</td></tr>';
+        return;
+    }
+
+    // Loop through each unapproved trainee and build a row
+    trainees.forEach(trainee => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${trainee.email}</td>
+            <td>
+                <button class="btn-approve" onclick="approveTrainee('${trainee.id}')">
+                    Approve Access
+                </button>
+            </td>
+        `;
+        listContainer.appendChild(row);
+    });
+}
+
+// 2. Approve a Trainee's Access Request
+async function approveTrainee(traineeId) {
+    if (!confirm('Are you sure you want to grant access to this trainee?')) return;
+
+    const { error } = await supabase
+        .from('profiles')
+        .update({ is_approved: true })
+        .eq('id', traineeId);
+
+    if (error) {
+        alert('Failed to approve trainee: ' + error.message);
+        console.error(error);
+    } else {
+        alert('Trainee approved successfully!');
+        // Reload the list to remove the newly approved trainee from the view
+        loadPendingTrainees();
+    }
+}
+
+// 3. Trigger the data fetch as soon as the DOM loads
+document.addEventListener('DOMContentLoaded', () => {
+    // Make sure your initialized 'supabase' client exists before calling this
+    loadPendingTrainees();
+});
+    </script>
+
+    
+</body>
+</html>
+

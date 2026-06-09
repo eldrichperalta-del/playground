@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Assessor Dashboard</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: #f3f4f6; padding: 3rem; }
+        .container { background: white; max-width: 800px; margin: 0 auto; padding: 2rem; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <div class="container">
+        <h2>My Assigned Trainees</h2>
+        <table border="1" style="width: 100%; border-collapse: collapse; margin-top: 15px; text-align: left;">
+            <thead>
+                <tr style="background-color: #f3f4f6;">
+                    <th style="padding: 10px;">Trainee Email</th>
+                    <th style="padding: 10px;">Status</th>
+                </tr>
+            </thead>
+            <tbody id="assigned-trainees-list">
+                <tr><td colspan="2" style="padding: 10px;">Initializing...</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // Use a unique name to avoid "already been declared" errors
+const supabaseClient = supabase.createClient(
+    "https://xthamkgwieujfbogbhgb.supabase.co", 
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh0aGFta2d3aWV1amZib2diaGdiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA4MzUyNzUsImV4cCI6MjA5NjQxMTI3NX0.Owrobs9sWsWp3h3xsx4EdwquVxEbmD4Lo5X51mSHn_o"
+);
+
+async function loadAssignedTrainees() {
+    const listContainer = document.getElementById('assigned-trainees-list');
+    
+    // 1. Check Auth Session using our unique client name
+    const { data: { user }, error: authError } = await supabaseClient.auth.getUser();
+    
+    if (authError || !user) {
+        listContainer.innerHTML = '<tr><td colspan="2">Please log in to view assignments.</td></tr>';
+        return;
+    }
+
+    console.log("Fetching for User ID:", user.id);
+
+    // 2. Fetch assignments
+    const { data: assignments, error: assignError } = await supabaseClient
+        .from('assignments')
+        .select('trainee_id')
+        .eq('assessor_id', user.id);
+
+    if (assignError) {
+        console.error("Assignment Fetch Error:", assignError);
+        listContainer.innerHTML = '<tr><td colspan="2">Error fetching assignments.</td></tr>';
+        return;
+    }
+
+    if (!assignments || assignments.length === 0) {
+        listContainer.innerHTML = '<tr><td colspan="2">No students assigned to you yet.</td></tr>';
+        return;
+    }
+
+    // 3. Extract IDs
+    const traineeIds = assignments.map(a => a.trainee_id);
+
+    // 4. Fetch Profiles
+    const { data: trainees, error: profileError } = await supabaseClient
+        .from('profiles')
+        .select('email')
+        .in('id', traineeIds);
+
+    if (profileError) {
+        console.error("Profile Fetch Error:", profileError);
+        listContainer.innerHTML = '<tr><td colspan="2">Error loading profiles.</td></tr>';
+        return;
+    }
+
+    // 5. Render
+    listContainer.innerHTML = '';
+    trainees.forEach(t => {
+        const row = document.createElement('tr');
+        row.innerHTML = `<td style="padding: 10px;">${t.email}</td><td style="padding: 10px;">Active</td>`;
+        listContainer.appendChild(row);
+    });
+}
+
+// Ensure the page runs this when ready
+document.addEventListener('DOMContentLoaded', loadAssignedTrainees);
+    </script>
+</body>
+</html>

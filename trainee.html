@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"><title>Trainee Dashboard</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: #f3f4f6; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .card { background: white; padding: 3rem; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); text-align: center; }
+        h1 { color: #1f2937; margin-bottom: 0.5rem; }
+        p { color: #6b7280; margin-bottom: 1.5rem; }
+        .btn-out { padding: 0.5rem 1.5rem; background: #ef4444; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <div class="card">
+        <h1>Welcome, Trainee!</h1>
+        <p>Your access request has been approved by the institution.</p>
+        <button class="btn-out" id="logout">Sign Out</button>
+    </div>
+
+    <script>
+        const supabase = window.supabase.createClient("https://xthamkgwieujfbogbhgb.supabase.co", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh0aGFta2d3aWV1amZib2diaGdiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA4MzUyNzUsImV4cCI6MjA5NjQxMTI3NX0.Owrobs9sWsWp3h3xsx4EdwquVxEbmD4Lo5X51mSHn_o");
+        document.getElementById('logout').addEventListener('click', async () => {
+            await supabase.auth.signOut(); window.location.href = 'index.html';
+        });
+    </script>
+</body>
+</html>
